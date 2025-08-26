@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Shop – compact</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f1ee; --ink:#1c1c1c; --muted:#7b7b7b; --card:#fff;
+    --accent:#22f066; --radius:18px; --shadow:0 8px 24px rgba(0,0,0,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Rubik",system-ui,Segoe UI,Roboto,Arial,sans-serif;display:flex;justify-content:center}
+  .app{width:100%;max-width:460px;min-height:100vh;padding:8px 10px 16px;position:relative}
+
+  /* Top bar */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+  .icon-btn{width:36px;height:36px;border:none;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:var(--shadow);cursor:pointer}
+  .icon-btn svg{width:18px;height:18px}
+  .cart{position:relative}
+  .badge{position:absolute;right:-6px;top:-6px;background:#1bd14a;color:#fff;border-radius:999px;font-size:.7rem;padding:1px 6px;min-width:18px;text-align:center;box-shadow:0 6px 16px rgba(27,209,74,.35);display:none}
+  .cart-panel{position:absolute;right:0;top:44px;width:min(90vw,340px);background:#fff;border-radius:14px;padding:10px;box-shadow:var(--shadow);display:none;z-index:4}
+  .cart-item{display:flex;align-items:center;justify-content:space-between;background:#f7f7f7;padding:8px 10px;border-radius:12px;margin:6px 0}
+  .cart-empty{color:var(--muted);text-align:center;padding:10px}
+
+  /* Viewer – ниже общая высота контейнера, чтобы заголовок ближе */
+  .viewer{position:relative;margin:0}
+  .device-wrap{
+    position:relative;
+    width:76%;
+    max-width:330px;
+    aspect-ratio: 9/12;     /* было 9/13 — теперь контейнер ниже */
+    margin:0 auto;
+
+    display:grid;
+    place-items:center;     /* телефон по центру, не «к полу» */
+  }
+  .device-img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 24px rgba(0,0,0,.22));user-select:none;-webkit-user-drag:none}
+
+  /* Arrows */
+  .nav{position:absolute;top:46%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:none;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;cursor:pointer}
+  .nav.left{left:2px}.nav.right{right:2px}
+
+  /* Title — почти вплотную */
+  h1{margin:2px 0 2px;text-align:center;font-size:30px;line-height:1;font-weight:800}
+
+  /* Color dots */
+  .colors{display:flex;justify-content:center;gap:12px;margin:2px 0 6px}
+  .swatch{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:var(--shadow);cursor:pointer;position:relative}
+  .swatch.active::after{content:"";position:absolute;inset:-5px;border:2px solid #1bd14a;border-radius:50%}
+  .swatch.white{background:#fff}.swatch.black{background:#000}
+  .swatch.teal{background:#14b8a6}.swatch.ultra{background:#3f37c9}
+  .swatch[data-disabled="true"]{opacity:.45;cursor:not-allowed}
+
+  /* Flower (никогда не наезжает на кнопки) */
+  .flower{display:flex;justify-content:center;margin:2px 0 8px;pointer-events:none;min-height:50px}
+  .flower img{width:50px;height:50px;object-fit:contain}
+
+  /* Operators – текст по центру, SIM после текста, повернута и больше */
+  .ops{display:grid;gap:8px;margin:0 0 8px;padding:0 6px}
+  .op{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:10px 12px;background:#fff;border:none;border-radius:16px;box-shadow:var(--shadow);font-size:20px;font-weight:800;cursor:pointer}
+  .op img{width:32px;height:32px;transform:rotate(90deg);filter:drop-shadow(0 2px 4px rgba(0,0,0,.18))}
+  .op.selected{outline:3px solid #1bd14a}
+
+  /* CTA */
+  .cta{display:block;width:86%;max-width:380px;margin:6px auto 0;padding:12px 14px;border:none;border-radius:16px;font-size:24px;font-weight:900;cursor:pointer;color:#043616;background:linear-gradient(#2bff67,#20f35a);box-shadow:0 10px 24px rgba(43,255,103,.32)}
+  .cta:active{transform:translateY(1px)}
+
+  /* Slide between models */
+  .slide-in{animation:slideIn .32s cubic-bezier(.2,.7,.2,1)}
+  .slide-out{animation:slideOut .28s cubic-bezier(.2,.7,.2,1)}
+  @keyframes slideIn{from{opacity:.0;transform:translateX(18px) scale(.98)}to{opacity:1;transform:translateX(0) scale(1)}}
+  @keyframes slideOut{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(-18px) scale(.98)}}
+
+  /* Fade on color change – немного дольше */
+  .fade-swap{animation:fadeSwap .36s ease}
+  @keyframes fadeSwap{from{opacity:.12}to{opacity:1}}
+
+  @media (min-height:640px){.device-wrap{width:72%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top bar -->
+  <div class="topbar">
+    <button class="icon-btn" aria-label="menu">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="cart">
+      <button class="icon-btn" id="cartBtn" aria-label="cart">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1.6" fill="currentColor"/><circle cx="17.4" cy="20" r="1.6" fill="currentColor"/></svg>
+      </button>
+      <div class="badge" id="cartCount">0</div>
+      <div class="cart-panel" id="cartPanel">
+        <div id="cartList" class="cart-empty">Your cart is empty.</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button id="clearCart" style="flex:1;border:none;background:#ffe8e8;padding:10px 12px;border-radius:12px;font-weight:700;cursor:pointer">Clear</button>
+          <button id="closeCart" style="flex:1;border:none;background:#eef6ff;padding:10px 12px;border-radius:12px;font-weight:700;cursor:pointer">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Viewer -->
+  <div class="viewer" id="viewer">
+    <button class="nav left" id="prevBtn" aria-label="previous">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="device-wrap" id="deviceWrap">
+      <img id="deviceImg" class="device-img" alt="Phone" src="" draggable="false">
+    </div>
+    <button class="nav right" id="nextBtn" aria-label="next">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <h1 id="title">Phone</h1>
+
+  <!-- Colors -->
+  <div class="colors" id="colors">
+    <button class="swatch white" data-color="white" title="White"></button>
+    <button class="swatch black" data-color="black" title="Black"></button>
+    <button class="swatch teal"  data-disabled="true" title="Teal (coming soon)"></button>
+    <button class="swatch ultra" data-disabled="true" title="Ultramarine (coming soon)"></button>
+  </div>
+
+  <!-- Flower -->
+  <div class="flower"><img id="flowerImg" src="https://cdn-icons-png.flaticon.com/512/357/357316.png" alt="flower"></div>
+
+  <!-- Operators -->
+  <div class="ops" id="ops">
+    <button class="op" data-op="Operator 1">Operator 1 <img src="https://community.medion.com/t5/image/serverpage/image-id/2969iF6F34ACFFF8CB914?v=v2" alt="SIM"></button>
+    <button class="op" data-op="Operator 2">Operator 2 <img src="https://community.medion.com/t5/image/serverpage/image-id/2969iF6F34ACFFF8CB914?v=v2" alt="SIM"></button>
+    <button class="op" data-op="Operator 3">Operator 3 <img src="https://community.medion.com/t5/image/serverpage/image-id/2969iF6F34ACFFF8CB914?v=v2" alt="SIM"></button>
+  </div>
+
+  <button class="cta" id="addBtn">Continue</button>
+</div>
+
+<script>
+/* ----- Data ----- */
+const phones = [
+  { key:'iphone15',   name:'iPhone 15',         images:{ black:'https://i.ibb.co/XxnBRDS6/15-Black-40-is.png', white:'https://i.ibb.co/39DmR16k/15-Blu-4-is.png' }},
+  { key:'iphone15pm', name:'iPhone 15 Pro Max', images:{ black:'https://i.ibb.co/whbmT25Y/15-pro-max-black-titan-4-is-kopiya.png', white:'https://i.ibb.co/cSnPsH6V/15-pro-max-white-titan-4-is-kopiya.png' }},
+  { key:'iphone16',   name:'Phone 16',          images:{ black:'https://i.ibb.co/G4JYdB1R/black-16-3-is.png', white:'https://i.ibb.co/LXt6bxWY/white-16-3-is.png' }},
+  { key:'iphone16pm', name:'Phone 16 Pro Max',  images:{ black:'https://i.ibb.co/LDcHYXk4/blacktitanium-16pro-MAX-1-is.png', white:'https://i.ibb.co/Swm5D3yd/whitetitanium-16pro-MAX-1-is.png' }}
+];
+
+/* Flowers per phone/color */
+const FLOWERS = {
+  'iphone15':   { black:'https://cdn-icons-png.flaticon.com/512/85/85118.png',  white:'https://cdn-icons-png.freepik.com/512/2566/2566593.png' },
+  'iphone15pm': { black:'https://cdn-icons-png.flaticon.com/512/85/85118.png',  white:'https://cdn-icons-png.freepik.com/512/2566/2566593.png' },
+  'iphone16':   { black:'https://cdn-icons-png.flaticon.com/512/26/26895.png',  white:'https://cdn-icons-png.flaticon.com/512/357/357316.png' },
+  'iphone16pm': { black:'https://cdn-icons-png.flaticon.com/512/26/26895.png',  white:'https://cdn-icons-png.flaticon.com/512/357/357316.png' },
+};
+
+/* ----- State ----- */
+let index = 2;          // start at 16
+let color = 'black';
+let selectedOp = null;
+const cart = [];
+
+/* ----- DOM ----- */
+const titleEl   = document.getElementById('title');
+const imgEl     = document.getElementById('deviceImg');
+const colorsEl  = document.getElementById('colors');
+const opsEl     = document.getElementById('ops');
+const addBtn    = document.getElementById('addBtn');
+const flowerImg = document.getElementById('flowerImg');
+
+const cartBtn   = document.getElementById('cartBtn');
+const cartPanel = document.getElementById('cartPanel');
+const cartCount = document.getElementById('cartCount');
+const cartList  = document.getElementById('cartList');
+const clearCart = document.getElementById('clearCart');
+const closeCart = document.getElementById('closeCart');
+
+/* ----- Render helpers ----- */
+function setFlower(){
+  const p = phones[index];
+  const url = (FLOWERS[p.key] && FLOWERS[p.key][color]) || 'https://cdn-icons-png.flaticon.com/512/357/357316.png';
+  flowerImg.classList.remove('fade-swap'); void flowerImg.offsetWidth;
+  flowerImg.src = url;
+  flowerImg.classList.add('fade-swap');
+}
+function setImageByColor(){
+  const p = phones[index];
+  imgEl.classList.remove('fade-swap'); void imgEl.offsetWidth;
+  imgEl.src = p.images[color];
+  imgEl.alt = `${p.name} - ${color}`;
+  imgEl.classList.add('fade-swap');
+}
+function renderSlide(dir='in'){
+  const p = phones[index];
+  titleEl.textContent = p.name;
+
+  imgEl.classList.remove('fade-swap','slide-in','slide-out');
+  if(dir==='out'){
+    imgEl.classList.add('slide-out');
+    imgEl.addEventListener('animationend', ()=>{
+      imgEl.src = p.images[color];
+      imgEl.classList.remove('slide-out');
+      imgEl.classList.add('slide-in');
+    }, {once:true});
+  } else {
+    imgEl.src = p.images[color];
+    imgEl.classList.add('slide-in');
+  }
+
+  setFlower();
+  [...colorsEl.querySelectorAll('.swatch')].forEach(sw=> sw.classList.toggle('active', sw.dataset.color===color));
+  [...opsEl.querySelectorAll('.op')].forEach(op=> op.classList.toggle('selected', op.dataset.op===selectedOp));
+}
+renderSlide();
+
+/* ----- Navigation ----- */
+document.getElementById('prevBtn').addEventListener('click', ()=>{ index=(index-1+phones.length)%phones.length; renderSlide('out'); });
+document.getElementById('nextBtn').addEventListener('click', ()=>{ index=(index+1)%phones.length; renderSlide('out'); });
+let startX=0;
+document.getElementById('deviceWrap').addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, {passive:true});
+document.getElementById('deviceWrap').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - startX;
+  if(Math.abs(dx)>30){ if(dx<0){ index=(index+1)%phones.length; } else { index=(index-1+phones.length)%phones.length; } renderSlide('out'); }
+});
+
+/* ----- Colors ----- */
+colorsEl.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.swatch'); if(!btn) return;
+  if(btn.dataset.disabled === "true") return;
+  const newColor = btn.dataset.color; if(newColor === color) return;
+  color = newColor;
+  setImageByColor();
+  setFlower();
+  [...colorsEl.querySelectorAll('.swatch')].forEach(sw=> sw.classList.toggle('active', sw===btn));
+});
+
+/* ----- Operators ----- */
+opsEl.addEventListener('click',(e)=>{
+  const btn = e.target.closest('.op'); if(!btn) return;
+  selectedOp = btn.dataset.op;
+  [...opsEl.querySelectorAll('.op')].forEach(x=>x.classList.toggle('selected', x===btn));
+});
+
+/* ----- Cart UI ----- */
+function updateCartUI(){
+  if(cart.length===0){
+    cartCount.style.display='none';
+    cartList.className='cart-empty';
+    cartList.textContent='Your cart is empty.';
+    return;
+  }
+  cartCount.style.display='block';
+  cartCount.textContent=cart.length;
+  cartList.className='';
+  cartList.innerHTML = cart.map((it,i)=>`
+    <div class="cart-item">
+      <div><strong>${it.name}</strong><div style="color:#777;font-size:.9rem">${cap(it.color)} • ${it.op}</div></div>
+      <button data-i="${i}" style="border:none;background:#ffecec;padding:6px 10px;border-radius:10px;cursor:pointer">✕</button>
+    </div>
+  `).join('');
+  cartList.querySelectorAll('button[data-i]').forEach(b=>{
+    b.addEventListener('click',()=>{ cart.splice(+b.dataset.i,1); updateCartUI(); });
+  });
+}
+cartBtn.addEventListener('click',()=> cartPanel.style.display = cartPanel.style.display==='block'?'none':'block');
+closeCart.addEventListener('click',()=> cartPanel.style.display='none');
+clearCart.addEventListener('click',()=>{ cart.length=0; updateCartUI(); });
+
+/* ----- Fly to cart (слегка медленнее) ----- */
+function flyToCart(){
+  const src = imgEl.getBoundingClientRect();
+  const tgtBtn = document.getElementById('cartBtn').getBoundingClientRect();
+
+  const clone = imgEl.cloneNode(true);
+  Object.assign(clone.style, {
+    position:'fixed', left:src.left+'px', top:src.top+'px',
+    width:imgEl.clientWidth+'px', height:'auto', zIndex:9999, pointerEvents:'none'
+  });
+  document.body.appendChild(clone);
+
+  const dx = (tgtBtn.left + tgtBtn.width/2) - (src.left + src.width/2);
+  const dy = (tgtBtn.top + tgtBtn.height/2)  - (src.top + src.height/2);
+
+  clone.animate([
+    { transform:'translate(0,0) scale(1)', opacity:1, offset:0 },
+    { transform:`translate(${dx*0.8}px, ${dy*0.8}px) scale(.72)`, opacity:.9, offset:.6 },
+    { transform:`translate(${dx}px, ${dy}px) scale(.42)`, opacity:.0, offset:1 }
+  ], { duration:760, easing:'cubic-bezier(.2,.7,.2,1)' }).addEventListener('finish', ()=>{
+    clone.remove();
+    cartCount.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.2,.7,.2,1)'});
+  });
+}
+
+/* ----- Add to cart ----- */
+addBtn.addEventListener('click', ()=>{
+  if(!selectedOp) return;
+  const p = phones[index];
+  cart.push({ name:p.name, color, op:selectedOp });
+  selectedOp = null;
+  [...opsEl.querySelectorAll('.op')].forEach(x=>x.classList.remove('selected'));
+  updateCartUI();
+  flyToCart();
+});
+
+/* ----- Utils ----- */
+function cap(s){ return s[0].toUpperCase()+s.slice(1); }
+
+/* Init */
+document.querySelector('.swatch.black').classList.add('active');
+updateCartUI();
+</script>
+</body>
+</html>
